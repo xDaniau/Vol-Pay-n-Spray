@@ -1,4 +1,3 @@
-[README.md](https://github.com/user-attachments/files/36989078/README.md)
 # Vol Pay'n'Spray
 
 **English** | [Français](#français)
