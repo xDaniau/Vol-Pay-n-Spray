@@ -120,6 +120,12 @@ constexpr uint32_t kReserveGarage = 0x10;                   // bit présent sur 
 constexpr uint32_t kEffractionInterdite = 0x7C;             // indicateur du personnage lu avant de proposer le vol
 constexpr uint32_t kVolable = 0x04000000;  // bit exigé par le jeu pour proposer le vol à la portière
 
+// Véhicule de décor : le jeu le prépare (0x19B87D0) avec ces marques et la raison 10 « inutilisable ».
+// SET_VEHICLE_UNDRIVEABLE ne lève que la raison 1.
+constexpr Fonction kRaison{0xDB01A0, 0x8148535557565641ull};  // (verrou, raison, poser ?)
+constexpr uint32_t kRaisons = 0xF74, kRaisonDecor = 10;       // une raison par bit
+constexpr uint32_t kDecor10 = 0x88, kDecor14 = 0x01400000;
+
 uint8_t* g_jeu = nullptr;
 uint8_t* g_jeu_code = nullptr;  // même base, gardée pour remettre le code d'origine
 
@@ -210,7 +216,7 @@ void retirerDetour() {
 }
 
 struct Etat {
-    uint32_t verrou10 = 0, verrou14 = 0, propulsion10 = 0;
+    uint32_t verrou10 = 0, verrou14 = 0, propulsion10 = 0, inutilisable = 0;
     int forcer = -1, option = -1, acces = -1, mouvement = -1, anim = -1, drapeau = -1, bloque = -1, zone = -1;
 };
 
@@ -249,6 +255,7 @@ bool lireMoteur(Ped ped, Vehicle v, Etat* e) {
         if (!resoudre(ped, v, &a)) return false;
         e->verrou10 = *reinterpret_cast<uint32_t*>(a.verrouC + 0x10);
         e->verrou14 = *reinterpret_cast<uint32_t*>(a.verrouC + 0x14);
+        e->inutilisable = *reinterpret_cast<uint32_t*>(a.verrouC + kRaisons);
         if (a.propulsion) e->propulsion10 = *reinterpret_cast<uint32_t*>(a.propulsion + 0x10);
         e->forcer = appeler<uint8_t>(kForcer, a.verrouC, a.perso, 0, 0) & 1;
         e->acces = appeler<uint8_t>(kAcces, a.veh, a.perso) & 1;
@@ -268,13 +275,29 @@ void leverDrapeau(const Acteurs& a) {
     if (a.persoC) *reinterpret_cast<uint32_t*>(a.persoC + 0x55C + 4 * (kEffractionInterdite / 32)) &= ~(1u << (kEffractionInterdite % 32));
 }
 
+// Un véhicule d'exposition redevient un véhicule normal.
+void leverDecor(const Acteurs& a, unsigned* leves) {
+    uint32_t* m10 = reinterpret_cast<uint32_t*>(a.verrouC + 0x10);
+    uint32_t* m14 = reinterpret_cast<uint32_t*>(a.verrouC + 0x14);
+    const uint32_t* raisons = reinterpret_cast<const uint32_t*>(a.verrouC + kRaisons);
+    const bool raison = (*raisons >> kRaisonDecor) & 1;
+    if (!raison && (*m10 & kDecor10) != kDecor10) return;
+    if (raison && *reinterpret_cast<const uint64_t*>(g_jeu + kRaison.rva) == kRaison.octets)
+        appeler<void>(kRaison, a.verrouC, static_cast<int>(kRaisonDecor), 0);
+    *m10 &= ~(kDecor10 | kReserveGarage);
+    *m14 &= ~kDecor14;
+    if (!(*leves & 8)) noter((*raisons >> kRaisonDecor) & 1 ? "véhicule de décor : raison 10 toujours là" : "véhicule de décor : rendu utilisable");
+    *leves |= 8;
+}
+
 // Le jeu refuse encore le vol à la portière : on lève la condition qui bloque, et elle seule.
-void debloquer(Ped ped, Vehicle v, unsigned* leves) {
+void debloquer(Ped ped, Vehicle v, unsigned* leves, bool moto) {
     if (!g_jeu) return;
     __try {
         Acteurs a;
         if (!resoudre(ped, v, &a)) return;
         *reinterpret_cast<uint32_t*>(a.verrouC + 0x14) |= kVolable;
+        leverDecor(a, leves);
         if (zoneInterdite(a) && poserDetour()) {
             viserZone(a.veh);
             if (!(*leves & 1)) logLine("[Vol Pay'n'Spray] effraction interdite dans cette zone : levée pour cette voiture");
@@ -286,7 +309,12 @@ void debloquer(Ped ped, Vehicle v, unsigned* leves) {
             *leves |= 2;
         }
         uint32_t* bits = reinterpret_cast<uint32_t*>(a.verrouC + 0x10);
-        if ((*bits & kReserveGarage) && !optionDuJeu(a)) {
+        if (moto && (*bits & kReserveGarage)) {
+            // Le jeu écarte les véhicules réservés quand Y cherche où monter ; sur une moto, l'option de vol ne peut pas le confirmer.
+            *bits &= ~kReserveGarage;
+            if (!(*leves & 4)) noter("moto réservée au garage : levé");
+            *leves |= 4;
+        } else if ((*bits & kReserveGarage) && !optionDuJeu(a)) {
             *bits &= ~kReserveGarage;
             if (optionDuJeu(a)) {
                 if (!(*leves & 4)) logLine("[Vol Pay'n'Spray] voiture réservée au garage : levé");
@@ -325,8 +353,8 @@ void journalEtat(const char* quand, Ped ped, Vehicle v) {
                           vh::invoke<bool>(0x1A7C08EC2F2AD549ull, v, ped) ? 1 : 0);  // _GET_VEHICLE_PED_WOULD_STEAL
     Etat e;
     if (lireMoteur(ped, v, &e))
-        std::snprintf(ligne + n, sizeof ligne - n, " | %08X %08X %08X forcer=%d option=%d acces=%d mouvement=%d anim=%d drapeau=%d bloque=%d zone=%d", e.verrou10,
-                      e.verrou14, e.propulsion10, e.forcer, e.option, e.acces, e.mouvement, e.anim, e.drapeau, e.bloque, e.zone);
+        std::snprintf(ligne + n, sizeof ligne - n, " | %08X %08X %08X forcer=%d option=%d acces=%d mouvement=%d anim=%d drapeau=%d bloque=%d zone=%d inutilisable=%03X", e.verrou10,
+                      e.verrou14, e.propulsion10, e.forcer, e.option, e.acces, e.mouvement, e.anim, e.drapeau, e.bloque, e.zone, e.inutilisable);
     logLine(ligne);
 }
 
@@ -447,7 +475,7 @@ bool commeDansLaRue(Ped ped, Vehicle v, unsigned* leves) {
         vh::invoke<void>(0xE0EF4FFB6A7C23C7ull, v, TRUE);  // _SET_VEHICLE_NEEDS_KEYS
     }
     retirerAcces(ped, v);
-    debloquer(ped, v, leves);
+    debloquer(ped, v, leves, moto);
     return moto;
 }
 
@@ -457,8 +485,8 @@ bool commeDansLaRue(Ped ped, Vehicle v, unsigned* leves) {
 void script() {
     uint8_t* base = static_cast<uint8_t*>(getGameBase());
     g_jeu = g_jeu_code = verifierMoteur(base) ? base : nullptr;
-    logLine(g_jeu ? "[Vol Pay'n'Spray] v26 prête (moteur reconnu)"
-                  : "[Vol Pay'n'Spray] v26 prête (moteur non reconnu)");
+    logLine(g_jeu ? "[Vol Pay'n'Spray] v27 prête (moteur reconnu)"
+                  : "[Vol Pay'n'Spray] v27 prête (moteur non reconnu)");
     lireReglages();
     preparerAppli();
     ULONGLONG rappel = 0, prochainEtat = 0, attente = 0, prochaine = 0;
@@ -542,7 +570,7 @@ void script() {
             if (t >= rappel) {
                 rappel = t + kRechercheMs;
                 autoriser(cible);
-                if (moto || verrou(cible) == kForcable) debloquer(ped, cible, &leves);
+                if (moto || verrou(cible) == kForcable) debloquer(ped, cible, &leves, moto);
             }
             if (leves & 2) maintenirDrapeau(ped, cible);
         }
