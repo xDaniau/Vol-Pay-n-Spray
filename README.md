@@ -6,6 +6,11 @@ A single-player mod for GTA VI on PC. It lets you steal the vehicles the game re
 
 ![Icon of the phone app](images/icon.png)
 
+<p>
+  <img src="images/phone.png" height="420" alt="Home screen of the in-game phone with the Vol auto icon">
+  <img src="images/app.png" height="420" alt="The Vol auto app: steal this vehicle, automatic mode, surcharge and shortcut">
+</p>
+
 ## What it does
 
 - Steal protected vehicles at the Pay 'n' Spray, at Randy's and in the rental area, motorcycles included.
@@ -70,6 +75,11 @@ Unofficial fan project, not affiliated with Rockstar Games or Take-Two.
 ## Français
 
 Un mod solo pour GTA VI sur PC. Il permet de voler les véhicules que le jeu refuse, avec les animations du jeu : forcer la serrure, cloner la clé, monter sur la moto. Pas de téléportation ni de fausse scène.
+
+<p>
+  <img src="images/phone.png" height="420" alt="Accueil du téléphone du jeu avec l'icône Vol auto">
+  <img src="images/app.png" height="420" alt="L'appli Vol auto : voler ce véhicule, mode automatique, supplément et raccourci">
+</p>
 
 ### Ce qu'il fait
 
