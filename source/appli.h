@@ -13,6 +13,8 @@ constexpr float kDistanceAuto = 5.0f;
 constexpr int kLignes = 4;
 HMODULE g_module = nullptr;
 #include "icone.h"
+#include "icone_vise.h"
+#include "vise.h"
 
 using Evenement = void (*)(const char*, const char*, void*);
 struct Telephone {
@@ -38,6 +40,19 @@ template <class F> bool trouver(F& f, const char* nom) {
     return f != nullptr;
 }
 
+void ouvrirAppli(ULONGLONG t) {
+    g_app.ouverteA = t;
+    g_vitre.note = false;
+    g_vitre.perdueA = 0;
+    g_app.choix = 0;
+    g_app.finie = false;
+    g_app.touche = kRien;
+    g_app.prochainEtat = 0;
+    g_app.ouverte = true;
+    dire("");
+    noterLocation("appli ouverte (tuile posée %lld fois, icône lue %lld fois)", g_tel.appShown(kAppli), g_icone > 0 ? g_tel.imagesLues(g_icone) : -1);
+}
+
 void surChoix(const char*, const char* json, void*) {
     const char* id = std::strstr(json, "\"focused\":");
     if (!id || !std::strstr(json, "\"home\":true")) return;
@@ -45,40 +60,42 @@ void surChoix(const char*, const char* json, void*) {
     // Le téléphone envoie aussi ce signal quand on appuie sur Retour : il ne doit pas rouvrir l'appli.
     const ULONGLONG t = GetTickCount64();
     if (nous && !g_app.ouverte && t < g_app.retourA + (g_app.retourTenu ? 3000 : 250)) return;
-    if (nous && !g_app.ouverte) {
-        g_app.ouverteA = t;
-        g_app.choix = 0;
-        g_app.finie = false;
-        g_app.touche = kRien;
-        g_app.prochainEtat = 0;
-        dire("");
-        noterLocation("appli ouverte (tuile posée %lld fois, icône lue %lld fois)", g_tel.appShown(kAppli), g_icone > 0 ? g_tel.imagesLues(g_icone) : -1);
-    }
+    if (nous && !g_app.ouverte) ouvrirAppli(t);
     g_app.ouverte = nous;
 }
 
 void surMission(const char* nom, const char*, void*) { g_app.mission = !std::strcmp(nom, "mission_started"); }
 
 void boite(float y, float h, uint32_t couleur, float x = 0.06f, float l = 0.88f, float rayon = 0.014f) {
-    g_tel.boite(x, y, l, h, couleur, couleur, 0, rayon, 0.0f);
+    if (g_vise.actif) viseBoite(x, y, l, h, couleur, rayon);
+    else g_tel.boite(x, y, l, h, couleur, couleur, 0, rayon, 0.0f);
+}
+void ecrireTexte(const char* mots, float x, float y, float taille, uint32_t couleur, int cote) {
+    if (g_vise.actif) viseTexte(mots, x, y, taille, couleur, cote);
+    else drawText(mots, x, y, taille, couleur, cote);
+}
+int debutCalque(int existant) { return g_vise.actif ? viseDebut() : g_tel.layerBegin(existant > 0 ? existant : 0); }
+void finCalque() {
+    if (g_vise.actif) g_vise.aEnvoyer = true;
+    else g_tel.layerEnd();
 }
 
 constexpr uint32_t kFond = 0x12151BFF, kCarte = 0x1E232CFF, kChoisie = 0x343C4AFF, kAccent = 0xFF7AB0FF, kBlanc = 0xFFFFFFFF,
                    kGris = 0xA9B2C0FF, kSombre = 0x12151BFF;
 
 void dessinerNom() {
-    g_app.nom = g_tel.layerBegin(0);
+    g_app.nom = debutCalque(0);
     boite(0.85f, 0.055f, 0x12151BE0, 0.32f, 0.36f);
-    drawText("Vol auto", 0.5f, 0.863f, 0.026f, kBlanc, 1);
-    g_tel.layerEnd();
+    ecrireTexte("Vol auto", 0.5f, 0.863f, 0.026f, kBlanc, 1);
+    finCalque();
 }
 
 void ligne(int n, float y, const char* titre, const char* detail, const char* valeur, bool actif) {
     boite(y, 0.105f, g_app.choix == n ? kChoisie : kCarte);
     if (g_app.choix == n) boite(y + 0.02f, 0.065f, kAccent, 0.06f, 0.012f, 0.0f);
-    drawText(titre, 0.11f, y + 0.018f, 0.030f, kBlanc, 0);
-    drawText(detail, 0.11f, y + 0.060f, 0.023f, kGris, 0);
-    drawText(valeur, 0.90f, y + 0.018f, 0.030f, actif ? kAccent : kGris, 2);
+    ecrireTexte(titre, 0.11f, y + 0.018f, 0.030f, kBlanc, 0);
+    ecrireTexte(detail, 0.11f, y + 0.060f, 0.023f, kGris, 0);
+    ecrireTexte(valeur, 0.90f, y + 0.018f, 0.030f, actif ? kAccent : kGris, 2);
 }
 
 // Enregistre de nouveau le calque seulement quand un mot a changé.
@@ -89,23 +106,23 @@ void dessinerEcran() {
                   g_app.mission, g_app.etat, g_app.message);
     if (g_app.ecran > 0 && !std::strcmp(tout, g_app.dessine)) return;
     std::snprintf(g_app.dessine, sizeof g_app.dessine, "%s", tout);
-    const int calque = g_tel.layerBegin(g_app.ecran > 0 ? g_app.ecran : 0);
+    const int calque = debutCalque(g_app.ecran);
     if (calque <= 0) return;
     g_app.ecran = calque;
     boite(0.0f, 1.0f, kFond, 0.0f, 1.0f, 0.0f);
-    drawText("Vol auto", 0.06f, 0.075f, 0.052f, kBlanc, 0);
-    drawText(g_app.etat, 0.06f, 0.145f, 0.026f, kGris, 0);
+    ecrireTexte("Vol auto", 0.06f, 0.075f, 0.052f, kBlanc, 0);
+    ecrireTexte(g_app.etat, 0.06f, 0.145f, 0.026f, kGris, 0);
     const bool vol = g_app.choix == 0;
     boite(0.205f, 0.115f, vol ? kAccent : kCarte);
-    drawText("Voler ce véhicule", 0.5f, 0.243f, 0.036f, vol ? kSombre : kBlanc, 1);
+    ecrireTexte("Voler ce véhicule", 0.5f, 0.243f, 0.036f, vol ? kSombre : kBlanc, 1);
     ligne(1, 0.350f, "Automatique", g_regl.automatique && g_app.mission ? "En pause pendant la mission" : "En approchant du véhicule",
           g_regl.automatique ? "Oui" : "Non", g_regl.automatique);
     ligne(2, 0.470f, "Supplément", "Location volée, au garage", sup, g_regl.supplement > 0);
     ligne(3, 0.590f, "Raccourci J", "Ou LB + croix droite", g_regl.raccourci ? "Oui" : "Non", g_regl.raccourci);
-    drawText(g_app.message, 0.5f, 0.765f, 0.027f, kAccent, 1);
-    drawText("A  Valider", 0.06f, 0.915f, 0.026f, kGris, 0);
-    drawText("B  Retour", 0.94f, 0.915f, 0.026f, kGris, 2);
-    g_tel.layerEnd();
+    ecrireTexte(g_app.message, 0.5f, 0.765f, 0.027f, kAccent, 1);
+    ecrireTexte("A  Valider", 0.06f, 0.915f, 0.026f, kGris, 0);
+    ecrireTexte("B  Retour", 0.94f, 0.915f, 0.026f, kGris, 2);
+    finCalque();
 }
 
 void preparerAppli() {
@@ -117,20 +134,22 @@ void preparerAppli() {
         noter("appli du téléphone indisponible avec ce ViceHook : raccourci seulement");
         return;
     }
+    g_vise.present = g_vise.actif = chercherVise();
+    if (g_vise.present) noter("VISE reconnu : écran du téléphone sans son overlay");
     // Le jeu reçoit notre image quand il lit la grise ; ses fichiers ne changent pas. Sans cela, la tuile reste grise.
-    if (trouver(g_tel.changerImage, "textureSwapAdd") && trouver(g_tel.imagesLues, "textureSwapReads"))
+    if (!g_vise.present && trouver(g_tel.changerImage, "textureSwapAdd") && trouver(g_tel.imagesLues, "textureSwapReads"))
         g_icone = g_tel.changerImage("ttdb_ui.ttpf", kPlaceIcone, kTailleIconeFichier, sizeof kImageIcone, kImageIcone);
-    if (g_icone <= 0) noter("icône de l'appli : l'image grise du jeu reste");
+    if (!g_vise.present && g_icone <= 0) noter("icône de l'appli : l'image grise du jeu reste");
     g_tel.focus();       // ces deux appels lancent
     g_tel.screenOpen();  // la surveillance du téléphone
-    if (!g_tel.appAdd(kAppli, kIcone)) {
+    if (!g_vise.present && !g_tel.appAdd(kAppli, kIcone)) {
         noter("appli refusée par ViceHook : raccourci seulement");
         return;
     }
     g_app.abonnements[0] = g_tel.abonner(g_module, "phone_select", surChoix, nullptr);
     g_app.abonnements[1] = g_tel.abonner(g_module, "mission_started", surMission, nullptr);
     g_app.abonnements[2] = g_tel.abonner(g_module, "mission_ended", surMission, nullptr);
-    dessinerNom();
+    if (!g_vise.present) dessinerNom();  // sous VISE, le téléphone écrit le nom lui-même
     g_app.prete = true;
     noter("appli « Vol auto » ajoutée au téléphone");
 }
@@ -182,6 +201,12 @@ void suivreAppli(Ped ped, Vehicle actuel, ULONGLONG t) {
     if (!g_app.prete) return;
     const bool telephone = g_tel.screenOpen() != FALSE;
     if (!telephone) g_app.ouverte = false;
+    if (g_vise.present && !viseInscrire(kIcone)) {
+        noter("appli refusée par VISE : raccourci seulement");
+        g_app.prete = false;
+        return;
+    }
+    if (telephone && g_vise.present && viseAppliLancee() && !g_app.ouverte) ouvrirAppli(t);
     const Touche a = g_app.touche;
     g_app.touche = kRien;
     if (g_app.ouverte && a != kRien) agir(a, !actuel.valid());
@@ -208,6 +233,23 @@ void suivreAppli(Ped ped, Vehicle actuel, ULONGLONG t) {
         voulu = g_app.ecran;
     } else if (telephone && g_tel.focus() == kAppli) {
         voulu = g_app.nom;
+    }
+    if (g_vise.present && !(g_vise.actif && g_app.ouverte)) rendreLaVitre(t);
+    if (g_vise.actif) {
+        if (viseMontrer(ped, t, g_app.ouverte && voulu)) {
+            g_vise.echecs = 0;
+            if (g_vise.sansVitre) {
+                noter("écran du téléphone introuvable : appli refermée");
+                g_vise.sansVitre = g_app.ouverte = false;
+            }
+            return;
+        }
+        if (++g_vise.echecs < kEchecsMax) return;
+        noter("VISE refuse l'image : retour à son overlay");
+        g_vise.actif = false;
+        g_app.ecran = g_app.affiche = 0;
+        if (g_app.ouverte) dessinerEcran();
+        voulu = g_app.ouverte ? g_app.ecran : 0;
     }
     if (voulu != g_app.affiche) {
         const bool ok = g_tel.screenShow(voulu) != FALSE;

@@ -1,4 +1,4 @@
-// Vol Pay 'n' Spray, plugin ViceHook 0.38 pour GTA VI 1.0.2.1 (launcher Suspect).
+// Vol Pay 'n' Spray, V1.1. Plugin ViceHook pour GTA VI 1.0.2.1 (Suspect, ou un launcher avec VISE).
 // À pied, à côté d'un véhicule réservé au garage : appli « Vol auto » du téléphone, J, ou LB + croix droite à la manette.
 //   La voiture est remise dans l'état d'une voiture de rue verrouillée. Le joueur la vole
 //   lui-même avec les commandes du jeu (cloner la clé, crocheter, briser la vitre).
@@ -6,8 +6,11 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <vector>
 
 #include "sdk/nativecaller.h"
+#pragma comment(lib, "gdi32")
+#pragma comment(lib, "user32")
 
 namespace {
 constexpr DWORD kTouche = 'J';
@@ -485,8 +488,8 @@ bool commeDansLaRue(Ped ped, Vehicle v, unsigned* leves) {
 void script() {
     uint8_t* base = static_cast<uint8_t*>(getGameBase());
     g_jeu = g_jeu_code = verifierMoteur(base) ? base : nullptr;
-    logLine(g_jeu ? "[Vol Pay'n'Spray] v27 prête (moteur reconnu)"
-                  : "[Vol Pay'n'Spray] v27 prête (moteur non reconnu)");
+    logLine(g_jeu ? "[Vol Pay'n'Spray] V1.1 prête (moteur reconnu)"
+                  : "[Vol Pay'n'Spray] V1.1 prête (moteur non reconnu)");
     lireReglages();
     preparerAppli();
     ULONGLONG rappel = 0, prochainEtat = 0, attente = 0, prochaine = 0;
@@ -554,6 +557,7 @@ void script() {
         }
 
         suivreInteractions(ped, cible, t);
+        if (!cible.valid()) suivrePrises(ped, actuel, t);
         const bool monter = g_monter;
         g_monter = false;
         if (!cible.valid()) continue;

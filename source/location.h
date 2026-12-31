@@ -163,6 +163,23 @@ int trouverLocation(Vehicle v) {
 
 void oublierLocation(int i) { g_loc.connues[i] = g_loc.connues[--g_loc.nb]; }
 
+// Locations volées : leur action « Louer » reste coupée tant qu'elles existent (voir invite.h).
+struct Prises {
+    Vehicle voitures[16]{};
+    unsigned nb = 0;
+    int coupees[32] = {};
+    int nbCoupees = 0;
+    ULONGLONG prochaine = 0;
+} g_prises;
+
+void retenirPrise(Vehicle v) {
+    for (unsigned i = 0; i < g_prises.nb; i++)
+        if (g_prises.voitures[i] == v) return;
+    if (g_prises.nb == 16) g_prises.voitures[0] = g_prises.voitures[--g_prises.nb];
+    g_prises.voitures[g_prises.nb++] = v;
+    g_prises.prochaine = 0;
+}
+
 void leverLocation(Ped ped, Vehicle v) {
     if (!(vh::invoke<Entity>(0x8F49AC9944BF22DDull, v, -1) == ped)) return;     // pas au volant
     const bool enregistree = estEnregistree(v);
@@ -188,6 +205,7 @@ void leverLocation(Ped ped, Vehicle v) {
     vh::invoke<bool>(0x85F775E2D4580A78ull, v, kMarqueLocation);                // DECOR_REMOVE
     if (vh::invoke<bool>(0xCB9B2320262E3240ull, v, kMarqueLocation))
         vh::invoke<bool>(0x64E3C88D01D91B9Full, v, kMarqueLocation, FALSE);     // DECOR_SET_BOOL
+    retenirPrise(v);
     if (trouverLocation(v) < 0) {
         if (g_loc.nb == 16) oublierLocation(0);
         g_loc.connues[g_loc.nb++] = v;

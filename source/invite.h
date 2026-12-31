@@ -72,14 +72,78 @@ void retablirInteractions() {
     g_inv.nb = 0;
 }
 
+// Le véhicule auquel une interaction est attachée : son numéro dans le moteur.
+constexpr size_t kVehiculeLie = 0x58;
+
+// Interactions encore actives attachées à cette voiture.
+int chercherLiees(Vehicle v, int* sortie, int max) {
+    int ids[256], maintenir = 0;
+    const int n = chercherInteractions(ids, 256, &maintenir);
+    int nb = 0;
+    __try {
+        const uint8_t* veh = appeler<uint8_t*>(kVehicule, &v);
+        if (!veh) return 0;
+        const uint32_t numero = *reinterpret_cast<const uint32_t*>(veh + 0x9C);
+        for (int i = 0; i < n && nb < max; i++) {
+            const uint8_t* p = interactionDe(ids[i]);
+            if (numero && p && *reinterpret_cast<const uint32_t*>(p + kVehiculeLie) == numero) sortie[nb++] = ids[i];
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return nb;
+}
+
+// Une location volée, enregistrée ou non, n'est plus à louer : sinon « maintenir Y » (louer) prend la touche
+// de « monter », et le joueur ne peut plus remonter dans sa voiture.
+void suivrePrises(Ped ped, Vehicle actuel, ULONGLONG t) {
+    if (!g_prises.nb || !g_jeu || t < g_prises.prochaine) return;
+    g_prises.prochaine = t + 200;
+    const bool enVol = enTrainDeVoler(ped);
+    for (unsigned i = 0; i < g_prises.nb;) {
+        const Vehicle v = g_prises.voitures[i];
+        if (!existe(v)) {
+            g_prises.voitures[i] = g_prises.voitures[--g_prises.nb];
+            continue;
+        }
+        i++;
+        if (distance(ped, v) > kAbandon) continue;
+        int ids[8];
+        const int n = chercherLiees(v, ids, 8);
+        for (int k = 0; k < n; k++) {
+            suspendre(ids[k]);
+            bool connue = false;
+            for (int j = 0; j < g_prises.nbCoupees; j++) connue |= g_prises.coupees[j] == ids[k];
+            if (connue) continue;
+            if (g_prises.nbCoupees == 32) g_prises.coupees[0] = g_prises.coupees[--g_prises.nbCoupees];
+            g_prises.coupees[g_prises.nbCoupees++] = ids[k];
+            noterLocation("location volée : « Louer » coupé sur cette voiture (action %lld)", ids[k]);
+        }
+        if (actuel.valid() || enVol || distance(ped, v) > kDistance) continue;
+        // Le script de location peut aussi interdire la voiture au joueur.
+        vh::invoke<void>(0x93A7DA1AAB7FF2C7ull, v, TRUE);     // SET_VEHICLE_IS_CONSIDERED_BY_PLAYER
+        if (vh::invoke<bool>(0xD77E69A98E3441C5ull, 0, v)) {  // interaction bloquée pour le joueur ?
+            vh::invoke<void>(0xB75562FC1AFDD722ull, 0, v, FALSE);
+            noterLocation("location volée : interdiction de monter levée");
+        }
+        const int etat = verrou(v);
+        if (reserve(etat)) {
+            poserVerrou(v, kOuvert);
+            noterLocation("location volée : verrou %lld remis par le jeu, rouvert", etat);
+        }
+    }
+}
+
 // Mod déchargé (Insert) : les natives ne sont plus utilisables, on retire directement la marque.
 void libererInteractions() {
     __try {
         for (int i = 0; g_jeu && i < g_inv.nb; i++)
             if (uint8_t* p = interactionDe(g_inv.coupees[i])) p[0x8C] &= static_cast<uint8_t>(~kSuspendue);
+        for (int i = 0; g_jeu && i < g_prises.nbCoupees; i++)
+            if (uint8_t* p = interactionDe(g_prises.coupees[i])) p[0x8C] &= static_cast<uint8_t>(~kSuspendue);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
     g_inv.nb = 0;
+    g_prises.nbCoupees = 0;
 }
 
 // À chaque image. cible : la voiture visée avec J, ou rien.

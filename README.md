@@ -19,21 +19,26 @@ A single-player mod for GTA VI on PC. It lets you steal the vehicles the game re
 - Police and military vehicles can be registered too. Their tracker is removed in front of the garage.
 - Registered vehicles stay customizable after a restart.
 - Trackers on ordinary cars are untouched: you still need to unlock Randy's service.
+- Works with **VISE** too, even with its overlay turned off (`enable_overlay = false`).
 
 ## Requirements
 
-- GTA VI Xbox Series build **1.0.2.1**, launched with **Suspect**
-- **ViceHook** (tested with 0.38.0; the phone app needs 0.33 or newer)
+- GTA VI Xbox Series build **1.0.2.1**
+- One of these:
+  - **Suspect** with **ViceHook** (tested with 0.38.0; the phone app needs 0.33 or newer)
+  - a launcher that uses **VISE 1.2.2 or newer** (tested in game with LMB and VISE 1.2.5)
 - Single-player only
 
-No game file, ViceHook file or launcher is included here.
+No game file, ViceHook file, VISE file or launcher is included here.
 
 ## Install
 
 1. Back up your save.
 2. Download the zip from the **Releases** page.
-3. Copy `VolPayNSpray.asi` into `%LOCALAPPDATA%\VIctorySuspect\mods`.
-4. Start the game with Suspect. If it is already running, press **Insert**.
+3. Copy `VolPayNSpray.asi`:
+   - **Suspect:** into `%LOCALAPPDATA%\VIctorySuspect\mods`. If the game is already running, press **Insert**.
+   - **VISE:** into the `plugins` folder of your launcher, with the game closed.
+4. Start the game.
 
 To uninstall, delete `VolPayNSpray.asi` from that folder.
 
@@ -57,8 +62,11 @@ The app is in French for now.
 - The mod relies on this exact game build. Other builds may not work.
 - It has only been tested in game on one PC.
 - A motorcycle sometimes needs a second press of **Y**.
+- With VISE 1.2.0, the app sometimes does not open. This is a VISE bug, fixed in 1.2.2.
+- With VISE, automatic mode is not paused during missions.
+- With VISE, the app settings are only kept if the `%LOCALAPPDATA%\VIctorySuspect\mods` folder exists.
 
-If something fails, open an issue with the `[Vol Pay'n'Spray]` lines of `ViceHook.log`. Remove anything personal first.
+If something fails, open an issue with the `[Vol Pay'n'Spray]` lines of `ViceHook.log` (Suspect) or `vise.log` (VISE). Remove anything personal first.
 
 ## Build
 
@@ -89,21 +97,26 @@ Un mod solo pour GTA VI sur PC. Il permet de voler les véhicules que le jeu ref
 - Les véhicules de police et militaires s'enregistrent aussi. Leur traceur est retiré devant le garage.
 - Les véhicules enregistrés restent personnalisables après un redémarrage.
 - Les traceurs des voitures ordinaires ne changent pas : il faut débloquer le service de Randy.
+- Marche aussi avec **VISE**, même si son overlay est coupé (`enable_overlay = false`).
 
 ### Il te faut
 
-- GTA VI Xbox Series **1.0.2.1**, lancé avec **Suspect**
-- **ViceHook** (testé avec la 0.38.0 ; l'appli demande la 0.33 ou plus récent)
+- GTA VI Xbox Series **1.0.2.1**
+- Au choix :
+  - **Suspect** avec **ViceHook** (testé avec la 0.38.0 ; l'appli demande la 0.33 ou plus récent)
+  - un lanceur qui utilise **VISE 1.2.2 ou plus récent** (testé en jeu avec LMB et VISE 1.2.5)
 - Solo uniquement
 
-Aucun fichier du jeu, de ViceHook ou du lanceur n'est fourni ici.
+Aucun fichier du jeu, de ViceHook, de VISE ou du lanceur n'est fourni ici.
 
 ### Installer
 
 1. Sauvegarde ta partie.
 2. Télécharge le zip dans **Releases**.
-3. Copie `VolPayNSpray.asi` dans `%LOCALAPPDATA%\VIctorySuspect\mods`.
-4. Lance le jeu avec Suspect. S'il tourne déjà, appuie sur **Insert**.
+3. Copie `VolPayNSpray.asi` :
+   - **Suspect :** dans `%LOCALAPPDATA%\VIctorySuspect\mods`. Si le jeu tourne déjà, appuie sur **Insert**.
+   - **VISE :** dans le dossier `plugins` de ton lanceur, jeu fermé.
+4. Lance le jeu.
 
 Pour le retirer, supprime `VolPayNSpray.asi` de ce dossier.
 
@@ -119,5 +132,8 @@ Pour le retirer, supprime `VolPayNSpray.asi` de ce dossier.
 - Le mod dépend de cette version précise du jeu.
 - Il n'a été testé en jeu que sur un seul PC.
 - Une moto demande parfois un deuxième appui sur **Y**.
+- Avec VISE 1.2.0, l'appli ne s'ouvre pas toujours. C'est un bug de VISE, corrigé dans la 1.2.2.
+- Avec VISE, le mode automatique n'est pas mis en pause pendant les missions.
+- Avec VISE, les réglages de l'appli ne sont gardés que si le dossier `%LOCALAPPDATA%\VIctorySuspect\mods` existe.
 
 Projet de fan non officiel, sans lien avec Rockstar Games ou Take-Two. Code écrit avec l'aide de Claude (IA).
